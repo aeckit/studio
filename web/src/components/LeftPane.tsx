@@ -1,18 +1,54 @@
-import { Match, Show, Switch } from "solid-js";
-import type { StudioStore } from "../lib/store";
+import { For, Match, Show, Switch, createMemo } from "solid-js";
+import type { PluginInfo, PluginLeftPanelSpec } from "../lib/api";
+import type { LeftMode, StudioStore } from "../lib/store";
 import { ChatPanel } from "./ChatPanel";
+import { DeclarativePluginPanel } from "./DeclarativePluginPanel";
 import { FileTree } from "./FileTree";
-import { IconChat, IconFiles, IconPanelLeft, IconPlugins } from "./Icons";
+import {
+  IconChat,
+  IconFiles,
+  IconPanelLeft,
+  IconPlugins,
+  PluginRailIcon,
+} from "./Icons";
+import { PluginCanvas } from "./PluginCanvas";
 import { PluginsPanel } from "./PluginsPanel";
+
+interface RegisteredLeftPanel {
+  mode: LeftMode;
+  plugin: PluginInfo;
+  panel: PluginLeftPanelSpec;
+}
 
 export function LeftPane(props: { store: StudioStore }) {
   const enabledPluginsCount = () => props.store.plugins().filter((p) => p.enabled).length;
+
+  const pluginLeftPanels = createMemo<RegisteredLeftPanel[]>(() => {
+    const list: RegisteredLeftPanel[] = [];
+    for (const plugin of props.store.plugins()) {
+      if (!plugin.enabled) continue;
+      for (const panel of plugin.leftPanels) {
+        list.push({
+          mode: `plugin:${plugin.id}:${panel.id}`,
+          plugin,
+          panel,
+        });
+      }
+    }
+    return list;
+  });
+
+  const activePluginPanel = createMemo<RegisteredLeftPanel | null>(() => {
+    const mode = props.store.leftMode();
+    return pluginLeftPanels().find((item) => item.mode === mode) ?? null;
+  });
 
   const activeLabel = () => {
     const mode = props.store.leftMode();
     if (mode === "chat") return "Chat";
     if (mode === "files") return "Files";
-    return "Plugins";
+    if (mode === "plugins") return "Plugins";
+    return activePluginPanel()?.panel.title ?? "Plugin";
   };
 
   return (
@@ -66,6 +102,22 @@ export function LeftPane(props: { store: StudioStore }) {
           </Show>
         </button>
 
+        <Show when={pluginLeftPanels().length > 0}>
+          <div class="rail-divider" />
+          <For each={pluginLeftPanels()}>
+            {(entry) => (
+              <button
+                class={`rail-btn ${props.store.leftMode() === entry.mode ? "active" : ""}`}
+                title={`${entry.plugin.name}: ${entry.panel.title}`}
+                aria-label={entry.panel.title}
+                onClick={() => props.store.setLeftMode(entry.mode)}
+              >
+                <PluginRailIcon name={entry.panel.icon} size={15} />
+              </button>
+            )}
+          </For>
+        </Show>
+
         <div class="rail-spacer" />
 
         <button
@@ -87,6 +139,9 @@ export function LeftPane(props: { store: StudioStore }) {
               {props.store.sessions().length === 1 ? "session" : "sessions"}
             </span>
           </Show>
+          <Show when={activePluginPanel()}>
+            {(entry) => <span class="plugin-meta">{entry().plugin.id}</span>}
+          </Show>
         </div>
 
         <Switch>
@@ -98,6 +153,26 @@ export function LeftPane(props: { store: StudioStore }) {
           </Match>
           <Match when={props.store.leftMode() === "plugins"}>
             <PluginsPanel store={props.store} />
+          </Match>
+          <Match when={activePluginPanel()}>
+            {(entry) => (
+              <Show
+                when={entry().panel.kind === "declarative"}
+                fallback={
+                  <PluginCanvas
+                    plugin={entry().plugin}
+                    panelId={entry().panel.id}
+                    store={props.store}
+                  />
+                }
+              >
+                <DeclarativePluginPanel
+                  plugin={entry().plugin}
+                  panel={entry().panel}
+                  store={props.store}
+                />
+              </Show>
+            )}
           </Match>
         </Switch>
       </div>

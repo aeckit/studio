@@ -7,6 +7,7 @@ export function PluginCanvas(props: {
   plugin: PluginInfo;
   filePath?: string;
   viewId?: string;
+  panelId?: string;
   store: StudioStore;
 }) {
   const [error, setError] = createSignal<string | null>(null);
@@ -16,6 +17,7 @@ export function PluginCanvas(props: {
     const plugin = props.plugin;
     const filePath = props.filePath;
     const viewId = props.viewId;
+    const panelId = props.panelId;
 
     let disposed = false;
     let pluginCleanup: (() => void) | undefined;
@@ -25,18 +27,25 @@ export function PluginCanvas(props: {
       mountRef.innerHTML = "";
     }
 
+    if (!plugin.entryUrl) {
+      setError("Plugin does not declare a frontend `entry` module.");
+      return;
+    }
+
     const host = createStudioHost({
       pluginId: plugin.id,
       filePath,
       viewId,
+      panelId,
       subscribeFiles: props.store.subscribeFiles,
       openFile: (path) => void props.store.openFile(path),
       sendToChat: (prompt) => props.store.sendPrompt(prompt),
     });
 
+    const entryUrl = plugin.entryUrl;
     void (async () => {
       try {
-        const mod = await loadPluginModule(plugin.entryUrl);
+        const mod = await loadPluginModule(entryUrl);
         if (disposed || !mountRef) return;
         const result = await mod.mount(mountRef, host);
         if (disposed) {

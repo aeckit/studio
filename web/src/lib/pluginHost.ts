@@ -6,6 +6,7 @@ export interface StudioHost {
   pluginId: string;
   filePath?: string;
   viewId?: string;
+  panelId?: string;
   readFile: (path: string) => Promise<FilePayload>;
   writeFile: (path: string, content: string, expectedMtime?: number) => Promise<{ path: string; size: number; mtime: number }>;
   listFiles: (includeHidden?: boolean) => Promise<string[]>;
@@ -35,7 +36,7 @@ export function matchGlob(pattern: string, path: string): boolean {
 
 export function findMatchingPlugin(plugins: PluginInfo[], filePath: string): PluginInfo | null {
   for (const plugin of plugins) {
-    if (!plugin.enabled) continue;
+    if (!plugin.enabled || !plugin.entryUrl) continue;
     for (const pattern of plugin.fileMatchers) {
       if (matchGlob(pattern, filePath)) {
         return plugin;
@@ -57,6 +58,7 @@ export function createStudioHost(params: {
   pluginId: string;
   filePath?: string;
   viewId?: string;
+  panelId?: string;
   subscribeFiles: (cb: (event: { path: string; change: string }) => void) => () => void;
   openFile: (path: string) => void;
   sendToChat: (prompt: string) => Promise<void>;
@@ -65,6 +67,7 @@ export function createStudioHost(params: {
     pluginId: params.pluginId,
     filePath: params.filePath,
     viewId: params.viewId,
+    panelId: params.panelId,
     readFile: (path) => api.readFile(path),
     writeFile: (path, content, expectedMtime) => api.writeFile(path, content, expectedMtime),
     listFiles: async (includeHidden = false) => (await api.listFiles(includeHidden)).files,

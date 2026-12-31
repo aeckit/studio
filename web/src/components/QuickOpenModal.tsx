@@ -27,6 +27,17 @@ export function QuickOpenModal(props: { store: StudioStore }) {
 
     for (const plugin of props.store.plugins()) {
       if (!plugin.enabled) continue;
+      for (const panel of plugin.leftPanels) {
+        list.push({
+          id: `panel:${plugin.id}:${panel.id}`,
+          label: `${plugin.name}: ${panel.title}`,
+          badge: "PANEL",
+          onSelect: () => {
+            props.store.setLeftCollapsed(false);
+            props.store.setLeftMode(`plugin:${plugin.id}:${panel.id}`);
+          },
+        });
+      }
       for (const view of plugin.views) {
         list.push({
           id: `view:${plugin.id}:${view.id}`,

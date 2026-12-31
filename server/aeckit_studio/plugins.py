@@ -6,9 +6,10 @@ import asyncio
 import importlib.util
 import inspect
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -24,14 +25,47 @@ class PluginViewSpec(BaseModel):
     description: Optional[str] = None
 
 
+class PluginFieldSpec(BaseModel):
+    name: str
+    label: str
+    type: Literal["text", "number", "select", "boolean"] = "text"
+    default: Any = None
+    placeholder: Optional[str] = None
+    options: List[str] = Field(default_factory=list)
+    required: bool = False
+
+
+class PluginCommandSpec(BaseModel):
+    id: str
+    label: str
+    action: str
+    description: Optional[str] = None
+    style: Literal["default", "primary", "danger"] = "default"
+    fields: List[PluginFieldSpec] = Field(default_factory=list)
+
+
+class PluginSectionSpec(BaseModel):
+    title: str
+    commands: List[PluginCommandSpec] = Field(default_factory=list)
+
+
+class PluginLeftPanelSpec(BaseModel):
+    id: str
+    title: str
+    icon: str = "plugins"
+    kind: Literal["declarative", "custom"] = "declarative"
+    sections: List[PluginSectionSpec] = Field(default_factory=list)
+
+
 class PluginManifest(BaseModel):
     id: str
     name: str
     version: str = "0.1.0"
     description: str = ""
-    entry: str = "index.js"
+    entry: Optional[str] = None
     fileMatchers: List[str] = Field(default_factory=list)
     views: List[PluginViewSpec] = Field(default_factory=list)
+    leftPanels: List[PluginLeftPanelSpec] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)
     actions: Optional[str] = None
 
@@ -49,6 +83,50 @@ class PluginActionContext:
     store: LocalFsWorkspaceStore
     plugin_root: Path
     venv_bin: Optional[Path]
+
+    def build_env(self, extra_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+        env = os.environ.copy()
+        if self.venv_bin is not None:
+            env["VIRTUAL_ENV"] = str(self.venv_bin.parent)
+            env["PATH"] = f"{self.venv_bin}{os.pathsep}{env.get('PATH', '')}"
+        env["NO_COLOR"] = "1"
+        if extra_env:
+            env.update(extra_env)
+        return env
+
+    async def run_cli(
+        self,
+        args: List[str],
+        timeout: float = 60.0,
+        extra_env: Optional[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Run a workspace CLI command safely without shell interpolation."""
+        if not args:
+            raise ValueError("Command args must not be empty.")
+        proc = await asyncio.create_subprocess_exec(
+            *args,
+            cwd=str(self.workspace_root),
+            env=self.build_env(extra_env),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        except asyncio.TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return {
+                "command": args,
+                "returncode": -1,
+                "stdout": "",
+                "stderr": f"Command timed out after {timeout}s",
+            }
+        return {
+            "command": args,
+            "returncode": proc.returncode,
+            "stdout": stdout_b.decode("utf-8", errors="replace"),
+            "stderr": stderr_b.decode("utf-8", errors="replace"),
+        }
 
 
 class PluginManager:
@@ -147,15 +225,21 @@ class PluginManager:
         items: List[Dict[str, Any]] = []
         for plugin in self.discover_map().values():
             m = plugin.manifest
+            entry_url = (
+                f"/api/plugins/{m.id}/assets/{m.entry.lstrip('/')}"
+                if m.entry
+                else None
+            )
             items.append(
                 {
                     "id": m.id,
                     "name": m.name,
                     "version": m.version,
                     "description": m.description,
-                    "entryUrl": f"/api/plugins/{m.id}/assets/{m.entry.lstrip('/')}",
+                    "entryUrl": entry_url,
                     "fileMatchers": m.fileMatchers,
                     "views": [v.model_dump() for v in m.views],
+                    "leftPanels": [p.model_dump() for p in m.leftPanels],
                     "skills": m.skills,
                     "hasActions": bool(m.actions),
                     "source": plugin.source,

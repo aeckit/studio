@@ -90,14 +90,47 @@ export interface PluginViewSpec {
   description?: string | null;
 }
 
+export interface PluginFieldSpec {
+  name: string;
+  label: string;
+  type: "text" | "number" | "select" | "boolean";
+  default?: unknown;
+  placeholder?: string | null;
+  options: string[];
+  required: boolean;
+}
+
+export interface PluginCommandSpec {
+  id: string;
+  label: string;
+  action: string;
+  description?: string | null;
+  style: "default" | "primary" | "danger";
+  fields: PluginFieldSpec[];
+}
+
+export interface PluginSectionSpec {
+  title: string;
+  commands: PluginCommandSpec[];
+}
+
+export interface PluginLeftPanelSpec {
+  id: string;
+  title: string;
+  icon: string;
+  kind: "declarative" | "custom";
+  sections: PluginSectionSpec[];
+}
+
 export interface PluginInfo {
   id: string;
   name: string;
   version: string;
   description: string;
-  entryUrl: string;
+  entryUrl: string | null;
   fileMatchers: string[];
   views: PluginViewSpec[];
+  leftPanels: PluginLeftPanelSpec[];
   skills: string[];
   hasActions: boolean;
   source: string;

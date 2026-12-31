@@ -243,3 +243,77 @@ export function IconPopout(props: IconProps) {
     </svg>
   );
 }
+
+export function IconPlay(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </svg>
+  );
+}
+
+export function IconLayers(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <polygon points="12 3 21 8 12 13 3 8 12 3" />
+      <polyline points="3 12.5 12 17.5 21 12.5" />
+      <polyline points="3 17 12 22 21 17" />
+    </svg>
+  );
+}
+
+export function IconSliders(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+      <rect x="7" y="4" width="3" height="4" fill="currentColor" />
+      <rect x="14" y="10" width="3" height="4" fill="currentColor" />
+      <rect x="9" y="16" width="3" height="4" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IconBox(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <polygon points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5 12 3" />
+      <polyline points="4 7.5 12 12 20 7.5" />
+      <line x1="12" y1="12" x2="12" y2="21" />
+    </svg>
+  );
+}
+
+export function IconGrid(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <rect x="3" y="3" width="8" height="8" />
+      <rect x="13" y="3" width="8" height="8" />
+      <rect x="3" y="13" width="8" height="8" />
+      <rect x="13" y="13" width="8" height="8" />
+    </svg>
+  );
+}
+
+export function PluginRailIcon(props: { name?: string; size?: number }) {
+  const size = props.size ?? 15;
+  switch ((props.name || "plugins").toLowerCase()) {
+    case "terminal":
+      return <IconTerminal size={size} />;
+    case "play":
+      return <IconPlay size={size} />;
+    case "layers":
+      return <IconLayers size={size} />;
+    case "sliders":
+      return <IconSliders size={size} />;
+    case "box":
+      return <IconBox size={size} />;
+    case "grid":
+      return <IconGrid size={size} />;
+    case "code":
+      return <IconCode size={size} />;
+    default:
+      return <IconPlugins size={size} />;
+  }
+}

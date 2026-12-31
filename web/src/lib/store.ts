@@ -14,7 +14,7 @@ import {
 } from "./api";
 import { findMatchingPlugin } from "./pluginHost";
 
-export type LeftMode = "chat" | "files" | "plugins";
+export type LeftMode = "chat" | "files" | "plugins" | `plugin:${string}:${string}`;
 export type TabViewMode = "visual" | "code";
 export type ThemeMode = "light" | "dark";
 
@@ -435,8 +435,11 @@ export function createStudioStore() {
   const togglePlugin = async (pluginId: string, enabled: boolean) => {
     const resp = await api.setPluginEnabled(pluginId, enabled);
     setPlugins(resp.plugins);
-    // Close any plugin-view tabs belonging to disabled plugins
+    // Close any plugin-view tabs or active left panel belonging to disabled plugins
     if (!enabled) {
+      if (leftMode().startsWith(`plugin:${pluginId}:`)) {
+        setLeftMode("plugins");
+      }
       for (const tab of tabs()) {
         if (tab.kind === "plugin-view" && tab.pluginId === pluginId) {
           closeTab(tab.id);

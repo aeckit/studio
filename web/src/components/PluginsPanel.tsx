@@ -56,6 +56,9 @@ export function PluginsPanel(props: { store: StudioStore }) {
                 </Show>
 
                 <div class="plugin-tags">
+                  <For each={plugin.leftPanels}>
+                    {(panel) => <span class="tag">panel:{panel.title}</span>}
+                  </For>
                   <For each={plugin.fileMatchers}>
                     {(matcher) => <span class="tag">file:{matcher}</span>}
                   </For>
@@ -67,8 +70,20 @@ export function PluginsPanel(props: { store: StudioStore }) {
                   </Show>
                 </div>
 
-                <Show when={plugin.enabled && plugin.views.length > 0}>
+                <Show when={plugin.enabled && (plugin.leftPanels.length > 0 || plugin.views.length > 0)}>
                   <div style={{ display: "flex", "flex-wrap": "wrap", gap: "6px" }}>
+                    <For each={plugin.leftPanels}>
+                      {(panel) => (
+                        <button
+                          class="btn"
+                          onClick={() =>
+                            props.store.setLeftMode(`plugin:${plugin.id}:${panel.id}`)
+                          }
+                        >
+                          Panel: {panel.title}
+                        </button>
+                      )}
+                    </For>
                     <For each={plugin.views}>
                       {(view) => (
                         <button
@@ -77,7 +92,7 @@ export function PluginsPanel(props: { store: StudioStore }) {
                             props.store.openPluginView(plugin.id, view.id, view.title)
                           }
                         >
-                          Open: {view.title}
+                          View: {view.title}
                         </button>
                       )}
                     </For>

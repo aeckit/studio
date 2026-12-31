@@ -371,6 +371,12 @@ button {
   background: var(--accent);
 }
 
+.rail-divider {
+  height: 1px;
+  background: var(--border-strong);
+  margin: 4px 6px;
+}
+
 .rail-spacer {
   flex: 1;
 }
@@ -1241,4 +1247,122 @@ button {
   width: 100%;
   height: 100%;
   overflow: auto;
+}
+
+/* ---------------- Tier-1 Declarative Plugin Panel ---------------- */
+
+.decl-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg);
+}
+
+.decl-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.decl-section-title {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.decl-commands {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.decl-cmd-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.decl-cmd-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.decl-cmd-label {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.decl-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.decl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.decl-field-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.decl-cmd-btn {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.decl-output {
+  border-top: 1px solid var(--border-strong);
+  background: var(--terminal-bg);
+  color: var(--terminal-text);
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  flex-shrink: 0;
+}
+
+.decl-output.error {
+  border-top-color: var(--danger);
+}
+
+.decl-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--terminal-border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--terminal-muted);
+}
+
+.decl-output-body {
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
