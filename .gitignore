@@ -1,0 +1,21 @@
+# Local scratch & specs
+tmp/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Frontend
+web/node_modules/
+web/.vite/
+server/aeckit_studio/static/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
