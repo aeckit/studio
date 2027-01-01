@@ -78,6 +78,9 @@ export function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
         store.setQuickOpenVisible((v) => !v);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        store.setInspectorOpen(!store.inspectorOpen());
       } else if (popout.kind === "none" && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         store.setLeftCollapsed((v) => !v);

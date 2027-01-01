@@ -129,8 +129,11 @@ export interface PluginInfo {
   description: string;
   entryUrl: string | null;
   fileMatchers: string[];
+  jsonTypeMatchers: string[];
   views: PluginViewSpec[];
   leftPanels: PluginLeftPanelSpec[];
+  settingsSchema: PluginFieldSpec[];
+  settings: Record<string, unknown>;
   skills: string[];
   hasActions: boolean;
   source: string;
@@ -257,6 +260,15 @@ export const api = {
       {
         method: "PUT",
         body: JSON.stringify({ enabled }),
+      }
+    ),
+
+  setPluginSettings: (pluginId: string, settings: Record<string, unknown>) =>
+    requestJson<{ settings: Record<string, unknown>; plugins: PluginInfo[] }>(
+      `/api/plugins/${encodeURIComponent(pluginId)}/settings`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ settings }),
       }
     ),
 

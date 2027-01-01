@@ -31,11 +31,29 @@
   --syn-type: #1D4ED8;
   --editor-active-line: rgba(15, 118, 110, 0.045);
 
-  --terminal-bg: #121211;
-  --terminal-surface: #1A1A19;
-  --terminal-border: #2C2C2A;
-  --terminal-text: #D4D4D0;
-  --terminal-muted: #8A8A85;
+  --terminal-bg: #F2F2EE;
+  --terminal-surface: #EAEAE4;
+  --terminal-border: #D1D5DB;
+  --terminal-text: #1A1A1A;
+  --terminal-muted: #6B7280;
+  --terminal-cmd: #0F766E;
+  --terminal-err: #B91C1C;
+
+  /* Universal plugin UI theme tokens (consumed by @aeckit/* & @aeclib/* plugins) */
+  --app-bg-main: var(--bg);
+  --app-bg-sidebar: var(--surface);
+  --app-bg-panel: var(--surface);
+  --app-bg-canvas: var(--bg);
+  --app-border: var(--border-strong);
+  --app-text: var(--ink);
+  --app-text-muted: var(--muted);
+  --app-btn-bg: var(--bg);
+  --app-btn-text: var(--ink);
+  --app-btn-hover: var(--surface-hover);
+  --app-accent: var(--accent);
+  --app-accent-hover: var(--accent-hover);
+  --app-backdrop: none;
+  color-scheme: light;
 
   --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -72,6 +90,15 @@
   --syn-heading: #2DD4BF;
   --syn-type: #93C5FD;
   --editor-active-line: rgba(20, 184, 166, 0.08);
+
+  --terminal-bg: #10100F;
+  --terminal-surface: #1A1A19;
+  --terminal-border: #2C2C2A;
+  --terminal-text: #D4D4D0;
+  --terminal-muted: #8A8A85;
+  --terminal-cmd: #5EEAD4;
+  --terminal-err: #FCA5A5;
+  color-scheme: dark;
 }
 
 *, *::before, *::after {
@@ -848,13 +875,13 @@ button {
 }
 
 .term-line.cmd {
-  color: #5EEAD4;
+  color: var(--terminal-cmd);
   font-weight: 500;
   margin-top: 6px;
 }
 
 .term-line.stderr {
-  color: #FCA5A5;
+  color: var(--terminal-err);
 }
 
 .term-line.system {
@@ -1365,4 +1392,106 @@ button {
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* ---------------- Right Inspector Pane & Plugin Settings ---------------- */
+
+.viewer-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.viewer-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inspector-pane {
+  flex-shrink: 0;
+  min-width: 240px;
+  max-width: 55vw;
+  height: 100%;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.inspector-header {
+  height: 35px;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
+  gap: 8px;
+  user-select: none;
+}
+
+.inspector-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.inspector-slot-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.inspector-plugin-host {
+  width: 100%;
+  min-height: 100%;
+  padding: 10px;
+}
+
+.inspector-source-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.plugin-settings {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.plugin-settings-summary {
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  user-select: none;
+}
+
+.plugin-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.plugin-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

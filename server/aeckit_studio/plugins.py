@@ -64,8 +64,10 @@ class PluginManifest(BaseModel):
     description: str = ""
     entry: Optional[str] = None
     fileMatchers: List[str] = Field(default_factory=list)
+    jsonTypeMatchers: List[str] = Field(default_factory=list)
     views: List[PluginViewSpec] = Field(default_factory=list)
     leftPanels: List[PluginLeftPanelSpec] = Field(default_factory=list)
+    settings: List[PluginFieldSpec] = Field(default_factory=list)
     skills: List[str] = Field(default_factory=list)
     actions: Optional[str] = None
 
@@ -153,17 +155,24 @@ class PluginManager:
 
     def read_config(self) -> Dict[str, Any]:
         if not self.config_path.exists():
-            return {"enabledPlugins": []}
+            return {"enabledPlugins": [], "pluginSettings": {}}
         try:
             raw = json.loads(self.config_path.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):
-                return {"enabledPlugins": []}
+                return {"enabledPlugins": [], "pluginSettings": {}}
             enabled = raw.get("enabledPlugins", [])
             if not isinstance(enabled, list):
                 enabled = []
-            return {**raw, "enabledPlugins": [str(item) for item in enabled]}
+            plugin_settings = raw.get("pluginSettings", {})
+            if not isinstance(plugin_settings, dict):
+                plugin_settings = {}
+            return {
+                **raw,
+                "enabledPlugins": [str(item) for item in enabled],
+                "pluginSettings": plugin_settings,
+            }
         except (OSError, json.JSONDecodeError):
-            return {"enabledPlugins": []}
+            return {"enabledPlugins": [], "pluginSettings": {}}
 
     def write_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         self.config_path.write_text(
@@ -171,6 +180,29 @@ class PluginManager:
             encoding="utf-8",
         )
         return config
+
+    def resolve_plugin_settings(self, plugin: DiscoveredPlugin, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        resolved: Dict[str, Any] = {}
+        for field in plugin.manifest.settings:
+            resolved[field.name] = field.default
+        overrides = cfg.get("pluginSettings", {}).get(plugin.manifest.id, {})
+        if isinstance(overrides, dict):
+            resolved.update(overrides)
+        return resolved
+
+    def set_plugin_settings(self, plugin_id: str, settings: Dict[str, Any]) -> Dict[str, Any]:
+        discovered = self.discover_map()
+        plugin = discovered.get(plugin_id)
+        if plugin is None:
+            raise KeyError(f"Plugin not found: {plugin_id}")
+        cfg = self.read_config()
+        all_settings = dict(cfg.get("pluginSettings", {}))
+        current = dict(all_settings.get(plugin_id, {})) if isinstance(all_settings.get(plugin_id), dict) else {}
+        current.update(settings)
+        all_settings[plugin_id] = current
+        cfg["pluginSettings"] = all_settings
+        self.write_config(cfg)
+        return self.resolve_plugin_settings(plugin, cfg)
 
     def set_plugin_enabled(self, plugin_id: str, enabled: bool) -> Dict[str, Any]:
         discovered = self.discover_map()
@@ -238,8 +270,11 @@ class PluginManager:
                     "description": m.description,
                     "entryUrl": entry_url,
                     "fileMatchers": m.fileMatchers,
+                    "jsonTypeMatchers": m.jsonTypeMatchers,
                     "views": [v.model_dump() for v in m.views],
                     "leftPanels": [p.model_dump() for p in m.leftPanels],
+                    "settingsSchema": [s.model_dump() for s in m.settings],
+                    "settings": self.resolve_plugin_settings(plugin, cfg),
                     "skills": m.skills,
                     "hasActions": bool(m.actions),
                     "source": plugin.source,

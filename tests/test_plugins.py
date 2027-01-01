@@ -22,6 +22,15 @@ def _create_sample_plugin(plugins_root: Path) -> Path:
                 "description": "Test plugin with Python action",
                 "entry": "index.js",
                 "fileMatchers": ["drawings/**/*.json"],
+                "jsonTypeMatchers": ["CAD::*"],
+                "settings": [
+                    {
+                        "name": "autoOpenInspector",
+                        "label": "Auto-open inspector",
+                        "type": "boolean",
+                        "default": False,
+                    }
+                ],
                 "views": [{"id": "summary", "title": "Summary"}],
                 "skills": ["SKILL.md"],
                 "actions": "actions.py",
@@ -56,7 +65,14 @@ def test_plugin_discovery_enablement_and_actions(tmp_path: Path) -> None:
     listed = mgr.list_plugins()
     assert len(listed) == 1
     assert listed[0]["id"] == "sample-calc"
+    assert listed[0]["jsonTypeMatchers"] == ["CAD::*"]
+    assert listed[0]["settings"] == {"autoOpenInspector": False}
     assert listed[0]["enabled"] is False
+
+    # Update plugin settings -> persisted cleanly to .aeckit-studio.json
+    updated_settings = mgr.set_plugin_settings("sample-calc", {"autoOpenInspector": True})
+    assert updated_settings == {"autoOpenInspector": True}
+    assert mgr.list_plugins()[0]["settings"] == {"autoOpenInspector": True}
     assert listed[0]["hasActions"] is True
 
     # Calling action while disabled must fail

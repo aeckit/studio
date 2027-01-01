@@ -57,6 +57,10 @@ class PluginToggleRequest(BaseModel):
     enabled: bool
 
 
+class PluginSettingsRequest(BaseModel):
+    settings: Dict[str, Any] = Field(default_factory=dict)
+
+
 class PluginActionRequest(BaseModel):
     payload: Dict[str, Any] = Field(default_factory=dict)
 
@@ -290,6 +294,21 @@ def create_app(
                 }
             )
             return {"config": cfg, "plugins": plugins.list_plugins()}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.put("/api/plugins/{plugin_id}/settings")
+    async def update_plugin_settings(plugin_id: str, req: PluginSettingsRequest) -> Dict[str, Any]:
+        try:
+            resolved = plugins.set_plugin_settings(plugin_id, req.settings)
+            await bus.publish(
+                {
+                    "type": "plugins.updated",
+                    "pluginId": plugin_id,
+                    "settings": resolved,
+                }
+            )
+            return {"settings": resolved, "plugins": plugins.list_plugins()}
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 

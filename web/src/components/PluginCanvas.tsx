@@ -1,6 +1,6 @@
 import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import type { PluginInfo } from "../lib/api";
-import { createStudioHost, loadPluginModule } from "../lib/pluginHost";
+import { createStudioHost, loadPluginModule, type StudioInspectorHost } from "../lib/pluginHost";
 import type { StudioStore } from "../lib/store";
 
 export function PluginCanvas(props: {
@@ -8,6 +8,7 @@ export function PluginCanvas(props: {
   filePath?: string;
   viewId?: string;
   panelId?: string;
+  inspector?: StudioInspectorHost;
   store: StudioStore;
 }) {
   const [error, setError] = createSignal<string | null>(null);
@@ -18,6 +19,7 @@ export function PluginCanvas(props: {
     const filePath = props.filePath;
     const viewId = props.viewId;
     const panelId = props.panelId;
+    const inspector = props.inspector;
 
     let disposed = false;
     let pluginCleanup: (() => void) | undefined;
@@ -37,6 +39,9 @@ export function PluginCanvas(props: {
       filePath,
       viewId,
       panelId,
+      inspector,
+      getSettings: () => props.store.getPluginSettings(plugin.id),
+      subscribeSettings: (cb) => props.store.subscribePluginSettings(plugin.id, cb),
       subscribeFiles: props.store.subscribeFiles,
       openFile: (path) => void props.store.openFile(path),
       sendToChat: (prompt) => props.store.sendPrompt(prompt),

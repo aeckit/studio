@@ -62,6 +62,9 @@ export function PluginsPanel(props: { store: StudioStore }) {
                   <For each={plugin.fileMatchers}>
                     {(matcher) => <span class="tag">file:{matcher}</span>}
                   </For>
+                  <For each={plugin.jsonTypeMatchers}>
+                    {(matcher) => <span class="tag">json:{matcher}</span>}
+                  </For>
                   <For each={plugin.skills}>
                     {(skill) => <span class="tag">skill:{skill}</span>}
                   </For>
@@ -69,6 +72,72 @@ export function PluginsPanel(props: { store: StudioStore }) {
                     <span class="tag">python:actions</span>
                   </Show>
                 </div>
+
+                <Show when={plugin.enabled && plugin.settingsSchema.length > 0}>
+                  <details class="plugin-settings">
+                    <summary class="plugin-settings-summary">Settings</summary>
+                    <div class="plugin-settings-body">
+                      <For each={plugin.settingsSchema}>
+                        {(field) => {
+                          const currentVal = () =>
+                            plugin.settings?.[field.name] ?? field.default;
+                          return (
+                            <label class="plugin-setting-row">
+                              <span class="decl-field-label">{field.label}</span>
+                              <Show
+                                when={field.type === "boolean"}
+                                fallback={
+                                  <Show
+                                    when={field.type === "select"}
+                                    fallback={
+                                      <input
+                                        class="inline-input"
+                                        type={field.type === "number" ? "number" : "text"}
+                                        value={String(currentVal() ?? "")}
+                                        onChange={(e) =>
+                                          void props.store.updatePluginSettings(plugin.id, {
+                                            [field.name]:
+                                              field.type === "number"
+                                                ? Number(e.currentTarget.value)
+                                                : e.currentTarget.value,
+                                          })
+                                        }
+                                      />
+                                    }
+                                  >
+                                    <select
+                                      class="select-compact"
+                                      value={String(currentVal() ?? field.options[0] ?? "")}
+                                      onChange={(e) =>
+                                        void props.store.updatePluginSettings(plugin.id, {
+                                          [field.name]: e.currentTarget.value,
+                                        })
+                                      }
+                                    >
+                                      <For each={field.options}>
+                                        {(opt) => <option value={opt}>{opt}</option>}
+                                      </For>
+                                    </select>
+                                  </Show>
+                                }
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(currentVal())}
+                                  onChange={(e) =>
+                                    void props.store.updatePluginSettings(plugin.id, {
+                                      [field.name]: e.currentTarget.checked,
+                                    })
+                                  }
+                                />
+                              </Show>
+                            </label>
+                          );
+                        }}
+                      </For>
+                    </div>
+                  </details>
+                </Show>
 
                 <Show when={plugin.enabled && (plugin.leftPanels.length > 0 || plugin.views.length > 0)}>
                   <div style={{ display: "flex", "flex-wrap": "wrap", gap: "6px" }}>

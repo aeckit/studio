@@ -12,7 +12,7 @@ import {
   type TreeNode,
   type WorkspaceInfo,
 } from "./api";
-import { findMatchingPlugin } from "./pluginHost";
+import { findMatchingPlugin, type InspectorTab } from "./pluginHost";
 
 export type LeftMode = "chat" | "files" | "plugins" | `plugin:${string}:${string}`;
 export type TabViewMode = "visual" | "code";
@@ -94,6 +94,35 @@ export function createStudioStore() {
   const [leftCollapsed, setLeftCollapsed] = createSignal(false);
   const [leftWidth, setLeftWidth] = createSignal(360);
 
+  // Right Inspector Pane (collapsed by default; plugins can opt in via settings/host.inspector)
+  const [inspectorOpen, setInspectorOpenRaw] = createSignal(false);
+  const [inspectorTab, setInspectorTabRaw] = createSignal<InspectorTab>("properties");
+  const [inspectorWidth, setInspectorWidth] = createSignal(340);
+  const [inspectorAvailable, setInspectorAvailable] = createSignal(false);
+  const [inspectorTitle, setInspectorTitle] = createSignal("Properties");
+  const [inspectorSourcePath, setInspectorSourcePath] = createSignal<string | null>(null);
+
+  const inspectorListeners = new Set<(state: { open: boolean; tab: InspectorTab }) => void>();
+  const notifyInspector = (open: boolean, tab: InspectorTab) => {
+    for (const cb of inspectorListeners) {
+      cb({ open, tab });
+    }
+  };
+  const setInspectorOpen = (open: boolean) => {
+    setInspectorOpenRaw(open);
+    notifyInspector(open, inspectorTab());
+  };
+  const setInspectorTab = (tab: InspectorTab) => {
+    setInspectorTabRaw(tab);
+    notifyInspector(inspectorOpen(), tab);
+  };
+  const subscribeInspector = (cb: (state: { open: boolean; tab: InspectorTab }) => void) => {
+    inspectorListeners.add(cb);
+    return () => {
+      inspectorListeners.delete(cb);
+    };
+  };
+
   const [tree, setTree] = createSignal<TreeNode[]>([]);
   const [allFiles, setAllFiles] = createSignal<string[]>([]);
   const [includeHidden, setIncludeHidden] = createSignal(false);
@@ -158,14 +187,40 @@ export function createStudioStore() {
 
   const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
 
-  // Subscribers for plugin `host.watch`
+  // Subscribers for plugin `host.watch` and `host.onSettingsChange`
   const fileListeners = new Set<(event: { path: string; change: string }) => void>();
+  const settingsListeners = new Map<string, Set<(settings: Record<string, unknown>) => void>>();
 
   const subscribeFiles = (cb: (event: { path: string; change: string }) => void) => {
     fileListeners.add(cb);
     return () => {
       fileListeners.delete(cb);
     };
+  };
+
+  const subscribePluginSettings = (
+    pluginId: string,
+    cb: (settings: Record<string, unknown>) => void
+  ) => {
+    let set = settingsListeners.get(pluginId);
+    if (!set) {
+      set = new Set();
+      settingsListeners.set(pluginId, set);
+    }
+    set.add(cb);
+    return () => {
+      set?.delete(cb);
+    };
+  };
+
+  const notifyPluginSettings = (list: PluginInfo[]) => {
+    for (const plugin of list) {
+      const listeners = settingsListeners.get(plugin.id);
+      if (!listeners) continue;
+      for (const cb of listeners) {
+        cb(plugin.settings ?? {});
+      }
+    }
   };
 
   const refreshWorkspace = async () => {
@@ -186,6 +241,7 @@ export function createStudioStore() {
   const refreshPlugins = async () => {
     const resp = await api.listPlugins();
     setPlugins(resp.plugins);
+    notifyPluginSettings(resp.plugins);
   };
 
   const refreshAgent = async () => {
@@ -195,13 +251,13 @@ export function createStudioStore() {
     setActiveSessionId(status.activeSessionId);
   };
 
-  const defaultViewModeFor = (path: string): TabViewMode => {
+  const defaultViewModeFor = (path: string, content?: string): TabViewMode => {
     if (isSvgPath(path) || isImagePath(path)) return "visual";
-    if (findMatchingPlugin(plugins(), path)) return "visual";
+    if (findMatchingPlugin(plugins(), path, content)) return "visual";
     return "code";
   };
 
-  const applyFilePayload = (tabId: string, payload: FilePayload) => {
+  const applyFilePayload = (tabId: string, payload: FilePayload, setInitialMode = false) => {
     setTabs((prev) =>
       prev.map((tab) => {
         if (tab.id !== tabId || tab.kind !== "file") return tab;
@@ -213,6 +269,9 @@ export function createStudioStore() {
           isBinary: payload.isBinary,
           mimeType: payload.mimeType,
           mtime: payload.mtime,
+          viewMode: setInitialMode
+            ? defaultViewModeFor(tab.path, payload.content)
+            : tab.viewMode,
           dirty: false,
           externalConflict: false,
           loading: false,
@@ -254,7 +313,7 @@ export function createStudioStore() {
 
     try {
       const payload = await api.readFile(path);
-      applyFilePayload(tabId, payload);
+      applyFilePayload(tabId, payload, true);
     } catch (err) {
       setTabs((prev) =>
         prev.map((tab) =>
@@ -435,6 +494,7 @@ export function createStudioStore() {
   const togglePlugin = async (pluginId: string, enabled: boolean) => {
     const resp = await api.setPluginEnabled(pluginId, enabled);
     setPlugins(resp.plugins);
+    notifyPluginSettings(resp.plugins);
     // Close any plugin-view tabs or active left panel belonging to disabled plugins
     if (!enabled) {
       if (leftMode().startsWith(`plugin:${pluginId}:`)) {
@@ -446,6 +506,16 @@ export function createStudioStore() {
         }
       }
     }
+  };
+
+  const updatePluginSettings = async (pluginId: string, patch: Record<string, unknown>) => {
+    const resp = await api.setPluginSettings(pluginId, patch);
+    setPlugins(resp.plugins);
+    notifyPluginSettings(resp.plugins);
+  };
+
+  const getPluginSettings = (pluginId: string): Record<string, unknown> => {
+    return plugins().find((p) => p.id === pluginId)?.settings ?? {};
   };
 
   const createChatSession = async () => {
@@ -679,6 +749,22 @@ export function createStudioStore() {
     setLeftCollapsed,
     leftWidth,
     setLeftWidth,
+    inspectorOpen,
+    setInspectorOpen,
+    inspectorTab,
+    setInspectorTab,
+    inspectorWidth,
+    setInspectorWidth,
+    inspectorAvailable,
+    setInspectorAvailable,
+    inspectorTitle,
+    setInspectorTitle,
+    inspectorSourcePath,
+    setInspectorSourcePath,
+    subscribeInspector,
+    subscribePluginSettings,
+    getPluginSettings,
+    updatePluginSettings,
     tree,
     allFiles,
     includeHidden,

@@ -24,6 +24,15 @@ export function IconPanelLeft(props: IconProps) {
   );
 }
 
+export function IconPanelRight(props: IconProps) {
+  return (
+    <svg {...base(props.size)}>
+      <rect x="3" y="4" width="18" height="16" />
+      <line x1="15" y1="4" x2="15" y2="20" />
+    </svg>
+  );
+}
+
 export function IconChat(props: IconProps) {
   return (
     <svg {...base(props.size)}>

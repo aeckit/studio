@@ -13,7 +13,7 @@ Standard operating procedure for building compatible plugins for `aeckit/studio`
    - Keep `actions.py` limited to Python standard library code.
    - Always invoke workspace CLIs and Python packages via `await ctx.run_cli([...])`, which automatically prepends `<workspace>/.venv/bin` to `PATH` and sets `cwd` to the workspace root.
    - Never use `shell=True`; always pass an explicit argv list.
-4. **Self-contained frontend bundles:** Any plugin shipping `"entry"` JavaScript must pre-bundle its own dependencies into a standalone browser ES module (no bare imports like `"solid-js"`). Style using Studio's inherited CSS custom properties (`--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--border`, `--border-strong`, `--font-display`, `--font-body`, `--font-mono`) so Light and Dark mode adapt automatically.
+4. **Self-contained frontend bundles:** Any plugin shipping `"entry"` JavaScript must pre-bundle its own dependencies into a standalone browser ES module (no bare imports like `"solid-js"`). Style using Studio's inherited CSS custom properties (`--bg`, `--surface`, `--ink`, `--muted`, `--accent`, `--border`, `--border-strong`, `--font-display`, `--font-body`, `--font-mono` — plus the universal `--app-bg-main`, `--app-bg-panel`, `--app-bg-sidebar`, `--app-border`, `--app-text`, `--app-text-muted`, `--app-btn-bg`, `--app-btn-text`, `--app-accent` aliases) so Light and Dark mode adapt automatically everywhere.
 5. **Clean teardown:** Every custom `mount(container, host)` must return a cleanup function that disposes UI roots, event listeners, WebGL/SVG resources, and `host.watch(...)` subscriptions.
 
 ---
@@ -43,9 +43,18 @@ A plugin is a self-contained folder containing at minimum **`aeckit-plugin.json`
   "description": "Short one-line description",
   "entry": "index.js",
   "actions": "actions.py",
-  "fileMatchers": ["drawings/**/*.json"],
+  "fileMatchers": ["**/*.json"],
+  "jsonTypeMatchers": ["CAD::*"],
   "views": [
     { "id": "overview", "title": "Overview", "description": "Optional summary" }
+  ],
+  "settings": [
+    {
+      "name": "autoOpenInspector",
+      "label": "Auto-open inspector",
+      "type": "boolean",
+      "default": false
+    }
   ],
   "leftPanels": [
     {
@@ -84,7 +93,7 @@ A plugin is a self-contained folder containing at minimum **`aeckit-plugin.json`
 ```
 
 - **Required fields:** `id`, `name`.
-- **Optional fields:** `version` (default `"0.1.0"`), `description`, `entry` (omit or `null` for zero-JS Tier-1 plugins), `actions`, `fileMatchers`, `views`, `leftPanels`, `skills`.
+- **Optional fields:** `version` (default `"0.1.0"`), `description`, `entry` (omit or `null` for zero-JS Tier-1 plugins), `actions`, `fileMatchers`, `jsonTypeMatchers` (glob patterns matched against top-level `type`, `schema`, or `$schema` of JSON files so JSON plugins never hijack unrelated files like `project.json`), `views`, `leftPanels`, `settings` (array of `PluginFieldSpec` items auto-rendered in Studio's Plugins panel and persisted in `.aeckit-studio.json`), `skills`.
 - **Supported `leftPanels[].icon` values:** `"terminal"`, `"play"`, `"layers"`, `"sliders"`, `"box"`, `"grid"`, `"code"`, `"plugins"`.
 - **Supported `fields[].type` values:** `"text"`, `"number"`, `"select"`, `"boolean"`.
 - **Supported `commands[].style` values:** `"default"`, `"primary"`, `"danger"`.
@@ -149,11 +158,34 @@ export function mount(container: HTMLElement, host: StudioHost): () => void {
 - `host.filePath?: string` (set for `fileMatchers` editors)
 - `host.viewId?: string` (set for Right Pane `views`)
 - `host.panelId?: string` (set for custom `leftPanels`)
-- `host.readFile(path)` / `host.writeFile(path, content, expectedMtime?)` / `host.listFiles(includeHidden?)`
+- `host.inspector?: StudioInspectorHost` (present for Right Pane file editors & plugin views)
+- `host.getSettings<T>()` / `host.onSettingsChange(cb)` (resolved per-workspace plugin settings)
+- `host.readFile(path)` / `host.writeFile(path, content, expectedMtime?)` *(creates missing files and parent directories)* / `host.deleteFile(path)` / `host.listFiles(includeHidden?)`
 - `host.watch(globPattern, callback)` → returns unsubscribe function
 - `host.callAction(actionName, payload?)` → invokes `POST /api/plugins/{pluginId}/actions/{actionName}`
 - `host.openFile(path)` → opens a workspace file in the Right Pane
 - `host.sendToChat(prompt)` → sends a prompt to the active Agent Chat session
+
+### Right Inspector Contract (`StudioInspectorHost`)
+Studio owns the collapsible, resizable Right Inspector pane (toggled via `[◨]` or `Cmd+I`, available in both the main window and popped-out file/plugin windows) with two built-in tabs: **`Properties`** (plugin-mounted UI) and **`JSON` / `Source`** (Studio's live CodeMirror 6 editor).
+
+```ts
+export type InspectorTab = "properties" | "source";
+
+export interface StudioInspectorHost {
+  readonly container: HTMLElement;          // Mount or <Portal> plugin inspector UI here
+  setAvailable: (available: boolean) => void;
+  setOpen: (open: boolean) => void;
+  setTab: (tab: InspectorTab) => void;
+  setTitle: (title: string) => void;        // Defaults to "Properties"
+  setSourcePath: (path: string | null) => void; // Defaults to host.filePath
+  isOpen: () => boolean;
+  activeTab: () => InspectorTab;
+  onChange: (cb: (state: { open: boolean; tab: InspectorTab }) => void) => () => void;
+}
+```
+- The Right Inspector starts **collapsed** by default; plugins can honor a workspace setting (e.g. `autoOpenInspector`) and call `host.inspector.setOpen(true)` when desired.
+- Studio keeps `container` mounted in the DOM (hidden via CSS when closed or viewing `JSON`), so framework portals (like SolidJS `<Portal>`) preserve state cleanly.
 
 ---
 
