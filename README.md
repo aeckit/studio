@@ -29,6 +29,10 @@ aeckit-studio /path/to/workspace --port 8765 --no-open
 cd web && npm run dev
 ```
 
+## Plugins
+
+All domain capabilities (`aeckit-cli`, `DaC`, `aecviz`, firm scripts, etc.) are optional plugins. See [PLUGINS.md](./PLUGINS.md) for the Plugin Authoring SOP, manifest schema, and CLI / Python / Browser-TS contracts.
+
 ## License & Contributing
 
 - Licensed under **GNU AGPL-3.0** (see [LICENSE](./LICENSE)).
