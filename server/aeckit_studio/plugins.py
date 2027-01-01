@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.metadata
 import importlib.util
 import inspect
 import json
@@ -150,6 +151,10 @@ class PluginManager:
         self._action_module_cache: Dict[str, Any] = {}
 
     @property
+    def user_plugins_dir(self) -> Path:
+        return self._user_plugins_dir
+
+    @property
     def config_path(self) -> Path:
         return self._store.root / STUDIO_CONFIG_FILENAME
 
@@ -227,6 +232,23 @@ class PluginManager:
             roots.append(("extra", extra))
         return roots
 
+    def _discover_entry_point_plugins(self) -> List[Path]:
+        roots: List[Path] = []
+        try:
+            eps = importlib.metadata.entry_points(group="aeckit_studio.plugins")
+        except Exception:
+            return roots
+        for ep in eps:
+            try:
+                loaded = ep.load()
+                val = loaded() if callable(loaded) else loaded
+                candidate = Path(val).expanduser().resolve()
+                if candidate.is_dir() and (candidate / MANIFEST_FILENAME).is_file():
+                    roots.append(candidate)
+            except Exception:
+                continue
+        return roots
+
     def discover_map(self) -> Dict[str, DiscoveredPlugin]:
         plugins: Dict[str, DiscoveredPlugin] = {}
         for source, base in self._search_roots():
@@ -249,6 +271,19 @@ class PluginManager:
                         root=child.resolve(),
                         source=source,
                     )
+        for pkg_root in self._discover_entry_point_plugins():
+            manifest_path = pkg_root / MANIFEST_FILENAME
+            try:
+                raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest = PluginManifest.model_validate(raw)
+            except Exception:
+                continue
+            if manifest.id not in plugins:
+                plugins[manifest.id] = DiscoveredPlugin(
+                    manifest=manifest,
+                    root=pkg_root,
+                    source="package",
+                )
         return plugins
 
     def list_plugins(self) -> List[Dict[str, Any]]:

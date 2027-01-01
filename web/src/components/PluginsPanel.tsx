@@ -1,32 +1,158 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import type { StudioStore } from "../lib/store";
-import { IconRefresh } from "./Icons";
+import { IconPlus, IconRefresh } from "./Icons";
 
 export function PluginsPanel(props: { store: StudioStore }) {
+  const [showInstall, setShowInstall] = createSignal(false);
+  const [installSource, setInstallSource] = createSignal("");
+  const [installSymlink, setInstallSymlink] = createSignal(false);
+  const [installEnable, setInstallEnable] = createSignal(true);
+  const [installing, setInstalling] = createSignal(false);
+  const [installError, setInstallError] = createSignal<string | null>(null);
+  const [installSuccess, setInstallSuccess] = createSignal<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = createSignal<string | null>(null);
+
+  const handleInstall = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const src = installSource().trim();
+    if (!src) return;
+    setInstalling(true);
+    setInstallError(null);
+    setInstallSuccess(null);
+    try {
+      const installed = await props.store.installPlugin({
+        source: src,
+        symlink: installSymlink(),
+        force: true,
+        enable: installEnable(),
+      });
+      setInstallSource("");
+      setInstallSuccess(`Installed '${String(installed.id ?? src)}'`);
+      setShowInstall(false);
+    } catch (err) {
+      setInstallError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  const handleRemove = async (pluginId: string) => {
+    setInstallError(null);
+    setInstallSuccess(null);
+    try {
+      await props.store.removePlugin(pluginId);
+      setConfirmRemoveId(null);
+      setInstallSuccess(`Removed '${pluginId}'`);
+    } catch (err) {
+      setInstallError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <div class="left-body">
       <div class="panel-subbar">
         <span class="plugin-meta">.aeckit-studio.json</span>
-        <button
-          class="btn btn-icon"
-          title="Refresh discovered plugins"
-          aria-label="Refresh plugins"
-          onClick={() => void props.store.refreshPlugins()}
-        >
-          <IconRefresh size={13} />
-        </button>
+        <div style={{ display: "inline-flex", gap: "4px", "align-items": "center" }}>
+          <button
+            class={`btn btn-icon ${showInstall() ? "btn-primary" : ""}`}
+            title="Install plugin"
+            aria-label="Install plugin"
+            onClick={() => {
+              setShowInstall((v) => !v);
+              setInstallError(null);
+            }}
+          >
+            <IconPlus size={13} />
+          </button>
+          <button
+            class="btn btn-icon"
+            title="Refresh discovered plugins"
+            aria-label="Refresh plugins"
+            onClick={() => void props.store.refreshPlugins()}
+          >
+            <IconRefresh size={13} />
+          </button>
+        </div>
       </div>
 
       <div class="plugins-scroll">
+        <Show when={showInstall()}>
+          <form class="plugin-card" onSubmit={(e) => void handleInstall(e)}>
+            <div class="plugin-title">Install Plugin</div>
+            <div class="plugin-meta">
+              Local directory, .zip/.tar.gz archive, URL, or github:owner/repo
+            </div>
+            <input
+              class="inline-input"
+              type="text"
+              placeholder="github:aeckit/dac or /path/to/plugin"
+              value={installSource()}
+              onInput={(e) => setInstallSource(e.currentTarget.value)}
+              required
+            />
+            <label class="plugin-setting-row">
+              <span class="decl-field-label">Enable in workspace</span>
+              <input
+                type="checkbox"
+                checked={installEnable()}
+                onChange={(e) => setInstallEnable(e.currentTarget.checked)}
+              />
+            </label>
+            <label class="plugin-setting-row">
+              <span class="decl-field-label">Symlink local folder (dev)</span>
+              <input
+                type="checkbox"
+                checked={installSymlink()}
+                onChange={(e) => setInstallSymlink(e.currentTarget.checked)}
+              />
+            </label>
+            <div style={{ display: "flex", gap: "6px", "justify-content": "flex-end" }}>
+              <button
+                type="button"
+                class="btn"
+                onClick={() => setShowInstall(false)}
+                disabled={installing()}
+              >
+                Cancel
+              </button>
+              <button type="submit" class="btn btn-primary" disabled={installing()}>
+                {installing() ? "Installing…" : "Install"}
+              </button>
+            </div>
+          </form>
+        </Show>
+
+        <Show when={installError()}>
+          {(err) => (
+            <div
+              class="plugin-card"
+              style={{ "border-color": "var(--danger)", color: "var(--danger)", "font-size": "11.5px" }}
+            >
+              {err()}
+            </div>
+          )}
+        </Show>
+
+        <Show when={installSuccess()}>
+          {(msg) => (
+            <div
+              class="plugin-card"
+              style={{ "border-color": "var(--accent)", color: "var(--accent)", "font-size": "11.5px" }}
+            >
+              {msg()}
+            </div>
+          )}
+        </Show>
+
         <Show
           when={props.store.plugins().length > 0}
           fallback={
             <div class="chat-empty">
               <h4>No Plugins Discovered</h4>
               <p>
-                Add plugins with an <code>aeckit-plugin.json</code> manifest under{" "}
-                <code>~/.aeckit/plugins/</code>, <code>&lt;workspace&gt;/.studio-plugins/</code>, or
-                pass <code>--plugin-dir</code> at launch.
+                Install a plugin with <code>aeckit-studio plugin install &lt;source&gt;</code>,
+                click <strong>+</strong> above, or place plugins under{" "}
+                <code>~/.aeckit/plugins/</code> or <code>&lt;workspace&gt;/.studio-plugins/</code>.
               </p>
             </div>
           }
@@ -41,12 +167,39 @@ export function PluginsPanel(props: { store: StudioStore }) {
                       {plugin.id} · v{plugin.version} · {plugin.source}
                     </div>
                   </div>
-                  <button
-                    class={`btn ${plugin.enabled ? "btn-primary" : ""}`}
-                    onClick={() => void props.store.togglePlugin(plugin.id, !plugin.enabled)}
-                  >
-                    {plugin.enabled ? "Enabled" : "Enable"}
-                  </button>
+                  <div style={{ display: "inline-flex", gap: "4px", "align-items": "center" }}>
+                    <button
+                      class={`btn ${plugin.enabled ? "btn-primary" : ""}`}
+                      onClick={() => void props.store.togglePlugin(plugin.id, !plugin.enabled)}
+                    >
+                      {plugin.enabled ? "Enabled" : "Enable"}
+                    </button>
+                    <Show when={plugin.source === "user"}>
+                      <Show
+                        when={confirmRemoveId() === plugin.id}
+                        fallback={
+                          <button
+                            class="btn"
+                            title={`Remove '${plugin.id}' from ~/.aeckit/plugins`}
+                            onClick={() => setConfirmRemoveId(plugin.id)}
+                          >
+                            Remove
+                          </button>
+                        }
+                      >
+                        <button
+                          class="btn"
+                          style={{ color: "var(--danger)", "border-color": "var(--danger)" }}
+                          onClick={() => void handleRemove(plugin.id)}
+                        >
+                          Confirm
+                        </button>
+                        <button class="btn" onClick={() => setConfirmRemoveId(null)}>
+                          No
+                        </button>
+                      </Show>
+                    </Show>
+                  </div>
                 </div>
 
                 <Show when={plugin.description}>

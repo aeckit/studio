@@ -31,7 +31,22 @@ cd web && npm run dev
 
 ## Plugins
 
-All domain capabilities (`aeckit-cli`, `DaC`, `aecviz`, firm scripts, etc.) are optional plugins. See [PLUGINS.md](./PLUGINS.md) for the Plugin Authoring SOP, manifest schema, and CLI / Python / Browser-TS contracts.
+All domain capabilities (`aeckit-cli`, `DaC`, `aecviz`, `schedules`, firm scripts, etc.) are optional plugins. Manage user plugins from the CLI or inside Studio's **Plugins** panel:
+
+```bash
+# List installed plugins (~/.aeckit/plugins/)
+aeckit-studio plugin list
+
+# Install from a local directory, .zip/.tar.gz archive, HTTP(S) URL, or GitHub release
+aeckit-studio plugin install ./path/to/plugin-dist --symlink --enable
+aeckit-studio plugin install github:aeckit/dac --enable
+aeckit-studio plugin install https://example.com/my-plugin.zip
+
+# Remove an installed plugin
+aeckit-studio plugin remove dac
+```
+
+See [PLUGINS.md](./PLUGINS.md) for the Plugin Authoring SOP, manifest schema, Python `entry_points` auto-discovery, and CLI / Python / Browser-TS contracts.
 
 ## License & Contributing
 

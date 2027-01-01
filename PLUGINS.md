@@ -164,6 +164,7 @@ export function mount(container: HTMLElement, host: StudioHost): () => void {
 - `host.watch(globPattern, callback)` → returns unsubscribe function
 - `host.callAction(actionName, payload?)` → invokes `POST /api/plugins/{pluginId}/actions/{actionName}`
 - `host.openFile(path)` → opens a workspace file in the Right Pane
+- `host.openView(viewId, title?)` → opens a plugin view tab in the Right Pane (great for read-only catalogs/dashboards)
 - `host.sendToChat(prompt)` → sends a prompt to the active Agent Chat session
 
 ### Right Inspector Contract (`StudioInspectorHost`)
@@ -200,11 +201,28 @@ export interface StudioInspectorHost {
 Studio scans for subdirectories containing `aeckit-plugin.json` in priority order (first ID wins):
 1. `<workspace>/.studio-plugins/*/`
 2. `<workspace>/plugins/*/`
-3. `~/.aeckit/plugins/*/` (global user plugins — symlink in local dev, copy on install)
+3. `~/.aeckit/plugins/*/` (global user plugins — managed by `aeckit-studio plugin`)
 4. Any `--plugin-dir <path>` passed at launch
+5. Installed Python packages declaring `[project.entry-points."aeckit_studio.plugins"]` *(auto-discovered with `source: "package"`)*
+
+### Installing, Listing & Removing Plugins
+```bash
+# List installed plugins
+aeckit-studio plugin list [--workspace DIR] [--json]
+
+# Install from a local directory, .zip/.tar.gz archive, HTTP(S) URL, or GitHub release
+aeckit-studio plugin install ./path/to/plugin-dist --symlink --enable
+aeckit-studio plugin install github:aeckit/dac --enable
+aeckit-studio plugin install https://example.com/my-plugin.zip
+
+# Remove an installed plugin
+aeckit-studio plugin remove dac
+```
+
+You can also install or remove user plugins directly inside Studio's **Plugins** panel (`+ Install` / `Remove`).
 
 ### Enablement
-Plugins are disabled by default until enabled per workspace in **`.aeckit-studio.json`** (via the Plugins panel in Studio):
+Plugins are disabled by default until enabled per workspace in **`.aeckit-studio.json`** (via the Plugins panel or `--enable`):
 
 ```json
 {

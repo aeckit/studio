@@ -272,6 +272,28 @@ export const api = {
       }
     ),
 
+  installPlugin: (params: {
+    source: string;
+    symlink?: boolean;
+    force?: boolean;
+    enable?: boolean;
+  }) =>
+    requestJson<{ installed: Record<string, unknown>; plugins: PluginInfo[] }>(
+      "/api/plugins/install",
+      {
+        method: "POST",
+        body: JSON.stringify(params),
+      }
+    ),
+
+  removePlugin: (pluginId: string) =>
+    requestJson<{ removed: Record<string, unknown>; plugins: PluginInfo[] }>(
+      `/api/plugins/${encodeURIComponent(pluginId)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+
   callPluginAction: <T = unknown>(
     pluginId: string,
     actionName: string,

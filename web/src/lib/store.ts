@@ -514,6 +514,32 @@ export function createStudioStore() {
     notifyPluginSettings(resp.plugins);
   };
 
+  const installPlugin = async (params: {
+    source: string;
+    symlink?: boolean;
+    force?: boolean;
+    enable?: boolean;
+  }) => {
+    const resp = await api.installPlugin(params);
+    setPlugins(resp.plugins);
+    notifyPluginSettings(resp.plugins);
+    return resp.installed;
+  };
+
+  const removePlugin = async (pluginId: string) => {
+    const resp = await api.removePlugin(pluginId);
+    setPlugins(resp.plugins);
+    notifyPluginSettings(resp.plugins);
+    if (leftMode().startsWith(`plugin:${pluginId}:`)) {
+      setLeftMode("plugins");
+    }
+    for (const tab of tabs()) {
+      if (tab.kind === "plugin-view" && tab.pluginId === pluginId) {
+        closeTab(tab.id);
+      }
+    }
+  };
+
   const getPluginSettings = (pluginId: string): Record<string, unknown> => {
     return plugins().find((p) => p.id === pluginId)?.settings ?? {};
   };
@@ -809,6 +835,8 @@ export function createStudioStore() {
     renameEntry,
     deleteEntry,
     togglePlugin,
+    installPlugin,
+    removePlugin,
     sendPrompt,
     stopAgent,
     resetAgent,

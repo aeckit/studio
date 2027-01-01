@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from .agent import GeminiCliBackend
 from .events import EventBus
+from .plugin_installer import PluginInstallError, install_plugin, remove_plugin
 from .plugins import PluginManager
 from .store import ConflictError, LocalFsWorkspaceStore, WorkspacePathError
 from .watcher import WorkspaceWatcher
@@ -63,6 +64,13 @@ class PluginSettingsRequest(BaseModel):
 
 class PluginActionRequest(BaseModel):
     payload: Dict[str, Any] = Field(default_factory=dict)
+
+
+class PluginInstallRequest(BaseModel):
+    source: str
+    symlink: bool = False
+    force: bool = True
+    enable: bool = True
 
 
 def create_app(
@@ -280,7 +288,69 @@ def create_app(
         return {
             "plugins": plugins.list_plugins(),
             "configFile": ".aeckit-studio.json",
+            "userPluginsDir": str(plugins.user_plugins_dir),
         }
+
+    @app.post("/api/plugins/install")
+    async def install_user_plugin(req: PluginInstallRequest) -> Dict[str, Any]:
+        try:
+            installed = await asyncio.to_thread(
+                install_plugin,
+                req.source,
+                plugins.user_plugins_dir,
+                symlink=req.symlink,
+                force=req.force,
+            )
+            if req.enable:
+                plugins.set_plugin_enabled(installed["id"], True)
+            await bus.publish(
+                {
+                    "type": "plugins.updated",
+                    "pluginId": installed["id"],
+                    "action": "installed",
+                }
+            )
+            return {
+                "installed": installed,
+                "plugins": plugins.list_plugins(),
+            }
+        except (PluginInstallError, KeyError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/plugins/{plugin_id}")
+    async def uninstall_user_plugin(plugin_id: str) -> Dict[str, Any]:
+        discovered = plugins.discover_map().get(plugin_id)
+        if discovered is not None and discovered.source != "user":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Plugin '{plugin_id}' comes from '{discovered.source}' "
+                    f"and cannot be removed from '{plugins.user_plugins_dir}'."
+                ),
+            )
+        try:
+            removed = remove_plugin(plugin_id, dest_dir=plugins.user_plugins_dir)
+            cfg = plugins.read_config()
+            enabled_list = list(cfg.get("enabledPlugins", []))
+            if plugin_id in enabled_list:
+                enabled_list.remove(plugin_id)
+                cfg["enabledPlugins"] = enabled_list
+                plugins.write_config(cfg)
+            await bus.publish(
+                {
+                    "type": "plugins.updated",
+                    "pluginId": plugin_id,
+                    "action": "removed",
+                }
+            )
+            return {
+                "removed": removed,
+                "plugins": plugins.list_plugins(),
+            }
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PluginInstallError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.put("/api/plugins/{plugin_id}/enabled")
     async def toggle_plugin(plugin_id: str, req: PluginToggleRequest) -> Dict[str, Any]:

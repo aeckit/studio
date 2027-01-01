@@ -44,6 +44,7 @@ export function PluginCanvas(props: {
       subscribeSettings: (cb) => props.store.subscribePluginSettings(plugin.id, cb),
       subscribeFiles: props.store.subscribeFiles,
       openFile: (path) => void props.store.openFile(path),
+      openView: (id, title) => props.store.openPluginView(plugin.id, id, title ?? id),
       sendToChat: (prompt) => props.store.sendPrompt(prompt),
     });
 

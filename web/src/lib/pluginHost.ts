@@ -31,6 +31,7 @@ export interface StudioHost {
   watch: (pattern: string, callback: (event: { path: string; change: string }) => void) => () => void;
   callAction: <T = unknown>(actionName: string, payload?: Record<string, unknown>) => Promise<T>;
   openFile: (path: string) => void;
+  openView: (viewId: string, title?: string) => void;
   sendToChat: (prompt: string) => Promise<void>;
 }
 
@@ -125,6 +126,7 @@ export function createStudioHost(params: {
   subscribeSettings: (cb: (settings: Record<string, unknown>) => void) => () => void;
   subscribeFiles: (cb: (event: { path: string; change: string }) => void) => () => void;
   openFile: (path: string) => void;
+  openView: (viewId: string, title?: string) => void;
   sendToChat: (prompt: string) => Promise<void>;
 }): StudioHost {
   return {
@@ -152,6 +154,7 @@ export function createStudioHost(params: {
       return resp.result;
     },
     openFile: params.openFile,
+    openView: params.openView,
     sendToChat: params.sendToChat,
   };
 }
